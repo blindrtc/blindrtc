@@ -1,5 +1,5 @@
 {
-  "name": "blindrtc",
+  "name": "@blindrtc/sdk",
   "version": "0.0.0",
   "private": true,
   "description": "End-to-end encrypted WebRTC rooms with MLS and SFrame.",
@@ -16,7 +16,7 @@
     "wasm"
   ],
   "scripts": {
-    "wasm": "wasm-pack build ../../crates/blindrtc-wasm --target web --release --out-dir ../../web/sdk/wasm --out-name blindrtc --no-pack && rm -f wasm/.gitignore",
+    "wasm": "RUSTFLAGS=\"--remap-path-prefix=$HOME=~\" wasm-pack build ../../crates/blindrtc-wasm --target web --release --out-dir ../../web/sdk/wasm --out-name blindrtc --no-pack && rm -f wasm/.gitignore",
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run wasm && npm run build",
     "server": "cargo build -p blindrtc-server",

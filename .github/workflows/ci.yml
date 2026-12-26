@@ -57,11 +57,13 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm run wasm -w blindrtc
-      - run: npm run build -w blindrtc
+      - run: npm run wasm -w @blindrtc/sdk
+      - name: The wasm holds no path of the machine that built it
+        run: '! grep -c "$HOME" sdk/wasm/blindrtc_bg.wasm'
+      - run: npm run build -w @blindrtc/sdk
       - run: npm run check --workspaces
-      - run: npm run server -w blindrtc
-      - run: npm test -w blindrtc
+      - run: npm run server -w @blindrtc/sdk
+      - run: npm test -w @blindrtc/sdk
       - run: npx playwright install --with-deps chromium
       - run: npm test -w blindrtc-e2e
       - if: github.event_name == 'workflow_dispatch'

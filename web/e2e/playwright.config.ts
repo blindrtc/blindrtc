@@ -61,7 +61,7 @@ export default defineConfig({
     },
     {
       command: [
-        "npm run build -w blindrtc",
+        "npm run build -w @blindrtc/sdk",
         "npm run build -w blindrtc-demo",
         "npm run preview -w blindrtc-demo",
       ].join(" && "),

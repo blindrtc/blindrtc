@@ -40,8 +40,8 @@ Needs Rust, wasm-pack, Node and a C compiler.
 ```
 cargo run -p blindrtc-server          # ws://127.0.0.1:8080, media on udp 8081
 cd web && npm install
-npm run wasm -w blindrtc              # the core for the browser
-npm run build -w blindrtc             # the SDK, which the demo uses as built
+npm run wasm -w @blindrtc/sdk         # the core for the browser
+npm run build -w @blindrtc/sdk        # the SDK, which the demo uses as built
 npm run dev -w blindrtc-demo          # http://127.0.0.1:5173
 ```
 

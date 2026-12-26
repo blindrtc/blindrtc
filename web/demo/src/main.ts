@@ -1,7 +1,7 @@
 // A small conference page over the SDK. It holds no protocol rule: everything
 // it shows comes from the room and the call.
 
-import { Call, type Member, type Mode, Room, type RoomEvent, type Slot } from "blindrtc";
+import { Call, type Member, type Mode, Room, type RoomEvent, type Slot } from "@blindrtc/sdk";
 
 const server = new URLSearchParams(location.search).get("server") ?? "ws://127.0.0.1:8080/";
 

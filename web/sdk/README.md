@@ -1,10 +1,10 @@
-# blindrtc
+# @blindrtc/sdk
 
 End-to-end encrypted WebRTC rooms in the browser. It needs a running
 [blindrtc-server](../../README.md).
 
 ```ts
-import { Call, Room } from "blindrtc";
+import { Call, Room } from "@blindrtc/sdk";
 
 const room = await Room.create({ server: "wss://example.org/", name: "Alice", mode: "sfu" });
 const call = new Call(room);
