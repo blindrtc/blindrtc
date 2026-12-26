@@ -13,6 +13,14 @@ fn name_bytes<const N: usize>(name: &str) -> [u8; N] {
     std::array::from_fn(|_| bytes.next().unwrap_or(0))
 }
 
+fn create_room(room: &str, mode: Mode, password: &str) -> ClientMessage {
+    ClientMessage::Create {
+        room: name_bytes(room),
+        mode,
+        password: password.to_owned(),
+    }
+}
+
 fn join_room(room: &str, mode: Mode, replaces: Option<Token>, after: Option<u64>) -> ClientMessage {
     ClientMessage::Join {
         room: name_bytes(room),
@@ -77,14 +85,7 @@ fn connect(relay: &mut Relay, id: ConnectionId) {
 
 fn create(relay: &mut Relay, id: ConnectionId, room: &str, mode: Mode) -> Entered {
     connect(relay, id);
-    let out = say(
-        relay,
-        id,
-        ClientMessage::Create {
-            room: name_bytes(room),
-            mode,
-        },
-    );
+    let out = say(relay, id, create_room(room, mode, ""));
     entered(&out, id)
 }
 
@@ -137,14 +138,7 @@ fn anything_out_of_order_fails() {
         Some(ErrorCode::Order),
         "send before hello"
     );
-    let out = say(
-        &mut relay,
-        1,
-        ClientMessage::Create {
-            room: name_bytes("r"),
-            mode: Mode::P2P,
-        },
-    );
+    let out = say(&mut relay, 1, create_room("r", Mode::P2P, ""));
     assert_eq!(
         error_of(&out, 1),
         Some(ErrorCode::Order),
@@ -161,14 +155,7 @@ fn anything_out_of_order_fails() {
         "send before entering"
     );
 
-    let out = say(
-        &mut relay,
-        1,
-        ClientMessage::Create {
-            room: name_bytes("r"),
-            mode: Mode::P2P,
-        },
-    );
+    let out = say(&mut relay, 1, create_room("r", Mode::P2P, ""));
     entered(&out, 1);
     let out = say(&mut relay, 1, join_room("r", Mode::P2P, None, None));
     assert_eq!(error_of(&out, 1), Some(ErrorCode::Order), "a second room");
@@ -224,19 +211,40 @@ fn entering_tells_the_others_and_lists_them() {
 }
 
 #[test]
+fn opening_a_room_takes_the_servers_password_and_joining_takes_none() {
+    let mut relay = Relay::new(Config {
+        create_password: "right password".into(),
+        ..Config::default()
+    });
+    connect(&mut relay, 1);
+    for wrong in ["", "right", "right password!", "Right password"] {
+        let out = say(&mut relay, 1, create_room("r", Mode::P2P, wrong));
+        assert_eq!(error_of(&out, 1), Some(ErrorCode::Denied), "{wrong:?}");
+        assert_eq!(relay.rooms(), 0);
+    }
+    let out = say(&mut relay, 1, create_room("r", Mode::P2P, "right password"));
+    entered(&out, 1);
+
+    connect(&mut relay, 2);
+    let out = say(&mut relay, 2, join_room("r", Mode::P2P, None, None));
+    entered(&out, 2);
+}
+
+#[test]
+fn a_server_without_a_password_takes_any() {
+    let mut relay = relay();
+    connect(&mut relay, 1);
+    let out = say(&mut relay, 1, create_room("r", Mode::P2P, "whatever"));
+    entered(&out, 1);
+}
+
+#[test]
 fn a_room_is_created_once_and_joined_with_its_mode() {
     let mut relay = relay();
     create(&mut relay, 1, "r", Mode::P2P);
 
     connect(&mut relay, 2);
-    let out = say(
-        &mut relay,
-        2,
-        ClientMessage::Create {
-            room: name_bytes("r"),
-            mode: Mode::P2P,
-        },
-    );
+    let out = say(&mut relay, 2, create_room("r", Mode::P2P, ""));
     assert_eq!(error_of(&out, 2), Some(ErrorCode::Exists));
 
     let out = join(&mut relay, 3, "other", Mode::P2P);
@@ -426,14 +434,7 @@ fn replacing_the_last_connection_finds_the_room_gone() {
     assert!(out.contains(&Output::Close(1)));
     assert_eq!(error_of(&out, 2), Some(ErrorCode::NoRoom));
     assert_eq!(relay.rooms(), 0);
-    let out = say(
-        &mut relay,
-        2,
-        ClientMessage::Create {
-            room: name_bytes("r"),
-            mode: Mode::P2P,
-        },
-    );
+    let out = say(&mut relay, 2, create_room("r", Mode::P2P, ""));
     entered(&out, 2);
 }
 

@@ -156,7 +156,11 @@ impl Member {
         member.say(ClientMessage::Hello { v: 1 }).await;
         member
             .say(if index == 0 {
-                ClientMessage::Create { room, mode }
+                ClientMessage::Create {
+                    room,
+                    mode,
+                    password: String::new(),
+                }
             } else {
                 ClientMessage::Join {
                     room,

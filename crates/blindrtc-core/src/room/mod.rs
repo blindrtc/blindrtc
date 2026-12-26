@@ -160,6 +160,8 @@ pub enum End {
     NoAnswer,
     Unsupported,
     Full,
+    /// The server lets only who knows its password open a room.
+    Denied,
 }
 
 pub struct Room {
@@ -169,6 +171,8 @@ pub struct Room {
     last_seq: Option<u64>,
     /// When the server last gave a sign of life, once it did.
     heard_at: Option<u64>,
+    /// When it no longer waits for a room that is gone.
+    give_up_waiting: Option<u64>,
 }
 
 struct Me {
@@ -179,6 +183,10 @@ struct Me {
     link: Link,
     peer: Option<PeerId>,
     token: Option<Token>,
+    /// To open the room with, now and again if everyone leaves it.
+    password: String,
+    /// The server lets this client open no room.
+    denied: bool,
     /// The connections in the room, this one included.
     peers: HashSet<PeerId>,
     /// The room and its members in the last epoch this client saw before it
@@ -197,6 +205,7 @@ struct Saved {
     room: String,
     members: Vec<String>,
     token: Option<String>,
+    password: String,
 }
 
 #[derive(Serialize)]
@@ -207,6 +216,7 @@ struct ToSave<'a> {
     room: String,
     members: Vec<String>,
     token: Option<String>,
+    password: &'a str,
 }
 
 enum State {
@@ -240,6 +250,8 @@ impl Me {
             link,
             peer: None,
             token: None,
+            password: String::new(),
+            denied: false,
             peers: HashSet::new(),
             known_room: None,
             known_members: Vec::new(),
@@ -272,15 +284,18 @@ impl Me {
 }
 
 impl Room {
-    pub fn create(name: &str, mode: Mode) -> (Self, Vec<Output>) {
+    /// `password` is what the server asks for, or empty (SPEC.md §4.3).
+    pub fn create(name: &str, mode: Mode, password: &str) -> (Self, Vec<Output>) {
         let signer = new_signer();
         let link = Link::new(mode, &fingerprint(signer.public()));
-        let me = Me::new(name, signer, link);
+        let mut me = Me::new(name, signer, link);
+        me.password = password.to_owned();
         let group = me.new_group(&new_room(mode, me.fingerprint()));
         let room = Self {
             me,
             last_seq: None,
             heard_at: None,
+            give_up_waiting: None,
             state: State::Connecting(Some(Box::new(group))),
         };
         (room, vec![hello()])
@@ -291,6 +306,7 @@ impl Room {
             me: Me::new(name, new_signer(), link),
             last_seq: None,
             heard_at: None,
+            give_up_waiting: None,
             state: State::Connecting(None),
         };
         (room, vec![hello()])
@@ -301,6 +317,7 @@ impl Room {
         let saved: Saved = serde_json::from_str(saved).ok()?;
         let link = Link::parse(&saved.link).ok()?;
         let mut me = Me::new(&saved.name, saved.key, link);
+        me.password = saved.password;
         me.token = saved
             .token
             .and_then(|token| from_base64url(&token)?.try_into().ok());
@@ -314,6 +331,7 @@ impl Room {
             me,
             last_seq: None,
             heard_at: None,
+            give_up_waiting: None,
             state: State::Connecting(None),
         };
         Some((room, vec![hello()]))
@@ -459,6 +477,15 @@ impl Room {
                     self.state = State::Connecting(None);
                     out.push(self.enter_room());
                 }
+                ErrorCode::Denied if self.me.known_room.is_none() => {
+                    out.push(Output::Close);
+                    self.end(End::Denied, out);
+                }
+                ErrorCode::Denied => {
+                    self.me.denied = true;
+                    self.state = State::Connecting(None);
+                    self.room_gone(now, out);
+                }
                 ErrorCode::Mismatch | ErrorCode::Order => {
                     out.push(Output::Event(Event::ServerError(code)));
                 }
@@ -481,19 +508,19 @@ impl Room {
         }
     }
 
-    /// SPEC.md §4.7: whoever was an admin opens the room again with a new group;
-    /// anyone else tries again later.
+    /// SPEC.md §4.7: whoever was an admin opens the room again with a new group,
+    /// if the server lets it; anyone else tries again later.
     fn room_gone(&mut self, now: u64, out: &mut Vec<Output>) {
         self.drop_group(out);
         if !matches!(self.state, State::Connecting(None)) {
             return;
         }
-        if let Some(room) = self.me.room_alone() {
+        if let Some(room) = self.me.room_alone().filter(|_| !self.me.denied) {
             self.state = State::Connecting(Some(Box::new(self.me.new_group(&room))));
         } else {
             self.state = State::Waiting {
                 retry_at: now + KNOCK_REPEAT_MS,
-                give_up: now + GIVE_UP_MS,
+                give_up: *self.give_up_waiting.get_or_insert(now + GIVE_UP_MS),
             };
             return;
         }
@@ -507,7 +534,11 @@ impl Room {
         let room = self.me.link.room_id();
         let mode = self.me.link.mode;
         Output::Send(match self.state {
-            State::Connecting(Some(_)) => ClientMessage::Create { room, mode },
+            State::Connecting(Some(_)) => ClientMessage::Create {
+                room,
+                mode,
+                password: self.me.password.clone(),
+            },
             _ => ClientMessage::Join {
                 room,
                 mode,
@@ -549,6 +580,7 @@ impl Room {
     }
 
     fn entered(&mut self, now: u64, out: &mut Vec<Output>) {
+        self.give_up_waiting = None;
         match std::mem::replace(&mut self.state, State::Ended) {
             State::Connecting(Some(group)) => {
                 self.state = State::In(InRoom::start(&self.me, *group, now, out));

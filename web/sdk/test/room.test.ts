@@ -8,16 +8,26 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { load, Room, type RoomEvent } from "../src/index.ts";
 
 const root = new URL("../../../", import.meta.url).pathname;
-let server: ChildProcess;
+const servers: ChildProcess[] = [];
 let url: string;
 
 beforeAll(async () => {
   await load(await readFile(new URL("../wasm/blindrtc_bg.wasm", import.meta.url)));
-  server = spawn(`${root}target/debug/blindrtc-server`, {
-    env: { BLINDRTC_LISTEN: "127.0.0.1:0", BLINDRTC_MEDIA_ADDRESS: "127.0.0.1:0" },
+  url = await startServer({});
+});
+
+afterAll(() => {
+  for (const server of servers) server.kill();
+});
+
+/** Starts a server with these settings, and gives its URL. */
+function startServer(settings: Record<string, string>): Promise<string> {
+  const server = spawn(`${root}target/debug/blindrtc-server`, {
+    env: { BLINDRTC_LISTEN: "127.0.0.1:0", BLINDRTC_MEDIA_ADDRESS: "127.0.0.1:0", ...settings },
     stdio: ["ignore", "ignore", "pipe"],
   });
-  url = await new Promise<string>((resolve, reject) => {
+  servers.push(server);
+  return new Promise<string>((resolve, reject) => {
     let text = "";
     server.stderr?.on("data", (chunk: Buffer) => {
       text += chunk.toString();
@@ -26,9 +36,7 @@ beforeAll(async () => {
     });
     server.on("exit", () => reject(new Error(`the server did not start: ${text}`)));
   });
-});
-
-afterAll(() => server.kill());
+}
 
 class MemoryStorage {
   private readonly items = new Map<string, string>();
@@ -191,4 +199,25 @@ test("leaving forgets what the tab kept", async () => {
 test("a link too short is not valid, and one of another version is not supported", async () => {
   await expect(Room.join({ server: url, link: "AQ", name: "eve" })).rejects.toThrow("not valid");
   await expect(Room.join({ server: url, link: "Ag", name: "eve" })).rejects.toThrow("version 2");
+});
+
+test("a server with a password lets only who knows it open a room, and anyone join", async () => {
+  const password = "long enough to be one";
+  const closed = await startServer({ BLINDRTC_CREATE_PASSWORD: password });
+  const open = (password?: string) =>
+    Room.create({ server: closed, name: "alice", mode: "p2p", storage: new MemoryStorage(), password });
+
+  for (const wrong of [undefined, "a wrong password"]) {
+    const events = watch(await open(wrong));
+    await until(() => events.some((event) => event.type === "ended"), "the refusal");
+    expect(events.at(-1)).toEqual({ type: "ended", reason: "denied" });
+  }
+
+  const alice = await open(password);
+  const events = watch(alice);
+  await until(() => members(events).length === 1, "alice's room");
+  const bob = await Room.join({ server: closed, link: alice.link, name: "bob", storage: new MemoryStorage() });
+  await until(() => events.some((event) => event.type === "knock"), "bob's knock");
+  alice.close();
+  bob.close();
 });

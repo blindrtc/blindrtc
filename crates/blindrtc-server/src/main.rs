@@ -6,6 +6,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::process::ExitCode;
 use tokio::net::{TcpListener, UdpSocket, lookup_host};
 
+/// Nothing slows down whoever guesses, so guessing has to be hopeless.
+const MIN_PASSWORD_CHARS: usize = 12;
+
 const USAGE: &str = "\
 blindrtc-server: the relay of SPEC.md §4.3, the SFU of §3.6 and STUN.
 
@@ -14,6 +17,9 @@ Settings, all optional:
   BLINDRTC_MEDIA_ADDRESS  where members reach the SFU and STUN over UDP, as
                           name:port or ip:port (default 127.0.0.1:8081). A name
                           is looked up once, at the start
+  BLINDRTC_CREATE_PASSWORD  what opening a room takes, at least 12 characters,
+                          best random ones (default: anyone opens rooms).
+                          Joining one takes only its link
   BLINDRTC_ICE_SERVERS    JSON list of more RTCIceServer objects (default [])
   BLINDRTC_SFU_MEMBERS    members an SFU room holds, 1 to 100 (default 100)
   BLINDRTC_REPLAY_MIB     memory for messages kept, encrypted and for at most
@@ -64,6 +70,12 @@ async fn main() -> ExitCode {
             ..IceServer::default()
         };
         config.ice_servers.insert(0, stun);
+        if config.create_password.is_empty() {
+            eprintln!(
+                "blindrtc-server: anyone who finds this server can open rooms on it, \
+                 as BLINDRTC_CREATE_PASSWORD is not set"
+            );
+        }
     }
     eprintln!(
         "blindrtc-server: listening on ws://{}, media on udp {address}",
@@ -124,6 +136,14 @@ fn settings() -> Result<(String, String, Config), String> {
     let listen = var("BLINDRTC_LISTEN").unwrap_or_else(|| "127.0.0.1:8080".to_owned());
     let media = var("BLINDRTC_MEDIA_ADDRESS").unwrap_or_else(|| "127.0.0.1:8081".to_owned());
     let mut config = Config::default();
+    if let Some(password) = var("BLINDRTC_CREATE_PASSWORD") {
+        if password.chars().count() < MIN_PASSWORD_CHARS {
+            return Err(format!(
+                "BLINDRTC_CREATE_PASSWORD is shorter than {MIN_PASSWORD_CHARS} characters"
+            ));
+        }
+        config.create_password = password;
+    }
     if let Some(text) = var("BLINDRTC_ICE_SERVERS") {
         config.ice_servers =
             ice_servers(&text).ok_or("BLINDRTC_ICE_SERVERS is not a JSON list of RTCIceServer")?;

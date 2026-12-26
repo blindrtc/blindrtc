@@ -24,6 +24,10 @@ yours, so call `stop()` on them. `room.leave()` leaves the room.
 Others join with `Room.join({ server, name, link: room.link })`. Show the person
 the applicant's name and fingerprint before you admit them.
 
+A server can ask for a password to open rooms: pass it to `Room.create` as
+`password`. Without the right one the room ends with the reason `denied`. Joining
+never takes one.
+
 When the connection to the server drops, the room comes back by itself.
 `room.onConnection((connected) => ...)` tells you when to say so.
 

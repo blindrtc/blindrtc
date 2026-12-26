@@ -221,7 +221,7 @@ impl Bench {
             orders: Vec::new(),
             link: None,
         };
-        let room = Room::create("0", Mode::SFU);
+        let room = Room::create("0", Mode::SFU, "");
         bench.link = Some(Link::parse(&room.0.link().token()).unwrap());
         bench.add(room).await;
         assert!(bench.settled(1).await.is_some());

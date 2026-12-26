@@ -65,6 +65,9 @@ run `npx playwright install chromium firefox` in `web/e2e` first.
 - The server tells members to use it as their STUN server. It is no TURN server:
   two people who cannot connect directly need a room through the server, or a
   TURN server listed in `BLINDRTC_ICE_SERVERS`.
+- `BLINDRTC_CREATE_PASSWORD` keeps strangers from opening rooms on it. Without
+  it, anyone who finds the server can. Whoever has a room's link joins without
+  the password. `openssl rand -base64 24` makes a good one.
 - `BLINDRTC_REPLAY_MIB` is how much ciphertext it keeps for people whose
   connection was lost, 256 MiB in all by default. With 0 it keeps none, and they
   rejoin instead.

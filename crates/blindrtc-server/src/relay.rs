@@ -25,6 +25,8 @@ pub type ConnectionId = u64;
 #[derive(Clone, Debug)]
 pub struct Config {
     pub ice_servers: Vec<IceServer>,
+    /// What opening a room takes (SPEC.md §4.3). Empty lets everyone.
+    pub create_password: String,
     /// At most 100 (SPEC.md §4.3).
     pub sfu_members: usize,
     /// How much ciphertext all rooms together keep for connections that come
@@ -36,6 +38,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             ice_servers: Vec::new(),
+            create_password: String::new(),
             sfu_members: 100,
             replay_bytes: 256 << 20,
         }
@@ -166,6 +169,19 @@ impl Relay {
         self.rooms.len()
     }
 
+    /// Takes as long however much of `password` is right.
+    fn may_open_rooms(&self, password: &str) -> bool {
+        let right = self.config.create_password.as_bytes();
+        let password = password.as_bytes();
+        right.is_empty()
+            || right.len() == password.len()
+                && right
+                    .iter()
+                    .zip(password)
+                    .fold(0, |all, (a, b)| all | (a ^ b))
+                    == 0
+    }
+
     fn handle(&mut self, id: ConnectionId, message: ClientMessage, out: &mut Vec<Output>) {
         let Some(connection) = self.connections.get(&id).copied() else {
             return;
@@ -183,7 +199,17 @@ impl Relay {
             (Connection::New, ClientMessage::Hello { .. }) => {
                 error(id, ErrorCode::Unsupported, out);
             }
-            (Connection::Ready, ClientMessage::Create { room, mode }) => {
+            (
+                Connection::Ready,
+                ClientMessage::Create {
+                    room,
+                    mode,
+                    password,
+                },
+            ) => {
+                if !self.may_open_rooms(&password) {
+                    return error(id, ErrorCode::Denied, out);
+                }
                 if self.rooms.contains_key(&room) {
                     return error(id, ErrorCode::Exists, out);
                 }

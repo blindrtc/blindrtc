@@ -181,6 +181,7 @@ fn event(event: Event) -> Value {
                 ErrorCode::Mismatch => "mismatch",
                 ErrorCode::Full => "full",
                 ErrorCode::Order => "order",
+                ErrorCode::Denied => "denied",
             },
         }),
         Event::Ended(end) => json!({
@@ -192,6 +193,7 @@ fn event(event: Event) -> Value {
                 End::NoAnswer => "no_answer",
                 End::Unsupported => "unsupported",
                 End::Full => "full",
+                End::Denied => "denied",
             },
         }),
     }

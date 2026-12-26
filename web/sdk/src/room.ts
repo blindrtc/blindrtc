@@ -54,9 +54,13 @@ export class Room {
     this.connect();
   }
 
-  static async create(options: Options & { name: string; mode: Mode }): Promise<Room> {
+  /**
+   * Some servers let only who knows their password open a room. Without the
+   * right one the room ends at once, with the reason `denied`.
+   */
+  static async create(options: Options & { name: string; mode: Mode; password?: string }): Promise<Room> {
     await load();
-    return new Room(WasmRoom.create(options.name, options.mode), options);
+    return new Room(WasmRoom.create(options.name, options.mode, options.password ?? ""), options);
   }
 
   static async join(options: Options & { link: string; name: string }): Promise<Room> {

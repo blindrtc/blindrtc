@@ -20,13 +20,13 @@ pub struct WasmRoom {
 #[wasm_bindgen]
 impl WasmRoom {
     /// `mode` is `"p2p"` or `"sfu"`.
-    pub fn create(name: &str, mode: &str) -> Result<WasmRoom, JsError> {
+    pub fn create(name: &str, mode: &str, password: &str) -> Result<WasmRoom, JsError> {
         let mode = match mode {
             "p2p" => Mode::P2P,
             "sfu" => Mode::SFU,
             _ => return Err(JsError::new("the mode is p2p or sfu")),
         };
-        Ok(Self::from(Room::create(name, mode)))
+        Ok(Self::from(Room::create(name, mode, password)))
     }
 
     /// `link` is the part of the room link after `#`.

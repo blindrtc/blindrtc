@@ -75,7 +75,11 @@ impl Member {
         let mode = Mode::SFU;
         member
             .say(if create {
-                ClientMessage::Create { room, mode }
+                ClientMessage::Create {
+                    room,
+                    mode,
+                    password: String::new(),
+                }
             } else {
                 ClientMessage::Join {
                     room,

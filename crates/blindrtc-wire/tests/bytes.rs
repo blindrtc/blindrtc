@@ -43,10 +43,19 @@ fn client_messages() {
     let token = "44444444444444444444444444444444";
     both_ways("01 01", ClientMessage::Hello { v: 1 });
     both_ways(
-        &format!("02 {room} 02"),
+        &format!("02 {room} 02 00"),
         ClientMessage::Create {
             room: ROOM,
             mode: Mode::SFU,
+            password: String::new(),
+        },
+    );
+    both_ways(
+        &format!("02 {room} 01 02 7077"),
+        ClientMessage::Create {
+            room: ROOM,
+            mode: Mode::P2P,
+            password: "pw".into(),
         },
     );
     both_ways(
@@ -159,6 +168,7 @@ fn server_messages() {
         ("88 04", ErrorCode::Mismatch),
         ("88 05", ErrorCode::Full),
         ("88 06", ErrorCode::Order),
+        ("88 07", ErrorCode::Denied),
     ] {
         both_ways(hex, ServerMessage::Error { code });
     }
@@ -295,7 +305,7 @@ fn a_message_that_breaks_the_format_is_refused() {
     refused::<ClientMessage>("00");
     refused::<ClientMessage>("81 00");
     refused::<ServerMessage>("01 01");
-    refused::<ServerMessage>("88 07");
+    refused::<ServerMessage>("88 08");
     refused::<GroupMessage>("08");
     refused::<LobbyMessage>("05 00");
     // Modes and slots that do not exist.

@@ -26,7 +26,7 @@ export type RoomEvent =
   /** What a member sent with `Room.sendApp`. */
   | { type: "app"; leaf: number; app_type: string; data: Uint8Array }
   | { type: "server_error"; code: string }
-  | { type: "ended"; reason: "left" | "removed" | "replaced" | "no_answer" | "unsupported" | "full" };
+  | { type: "ended"; reason: "left" | "removed" | "replaced" | "no_answer" | "unsupported" | "full" | "denied" };
 
 export type Signal = { offer: string } | { answer: string } | { ice: RTCIceCandidateInit[] };
 

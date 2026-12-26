@@ -130,7 +130,7 @@ async fn settle(clients: &mut [&mut Client], done: impl Fn(&[&mut Client]) -> bo
 }
 
 async fn alice_admits_bob(url: &str) -> (Client, Client) {
-    let mut alice = Client::start(url, Room::create("alice", Mode::P2P)).await;
+    let mut alice = Client::start(url, Room::create("alice", Mode::P2P, "")).await;
     settle(&mut [&mut alice], |c| c[0].members() == Some(1)).await;
     let link = alice.room.link().clone();
     let mut bob = Client::start(url, Room::join(link, "bob")).await;
@@ -193,6 +193,7 @@ async fn a_message_over_its_limit_closes_the_connection() {
             ClientMessage::Create {
                 room: [0; 16],
                 mode: Mode::SFU,
+                password: String::new(),
             },
         ] {
             let first = encode(&first);
@@ -249,7 +250,7 @@ async fn a_connection_silent_for_a_minute_is_closed() {
 #[tokio::test]
 async fn the_only_member_reloads_and_opens_the_room_again() {
     let url = server().await;
-    let mut old_alice = Client::start(&url, Room::create("alice", Mode::P2P)).await;
+    let mut old_alice = Client::start(&url, Room::create("alice", Mode::P2P, "")).await;
     settle(&mut [&mut old_alice], |c| c[0].members() == Some(1)).await;
     let saved = old_alice.saved.clone().unwrap();
 
@@ -267,13 +268,32 @@ async fn the_only_member_reloads_and_opens_the_room_again() {
     drop(old_alice);
 }
 
+#[test]
+fn the_server_does_not_start_with_a_short_password() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_blindrtc-server"))
+        .env("BLINDRTC_LISTEN", "nowhere")
+        .env("BLINDRTC_CREATE_PASSWORD", "11 letters.")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        said.contains("BLINDRTC_CREATE_PASSWORD is shorter"),
+        "{said}"
+    );
+    assert!(!said.contains("11 letters."));
+}
+
 /// The server hands a sender its own message too. Who says something and
 /// closes at once is gone by then, and has still left on purpose.
 #[tokio::test]
 async fn who_leaves_right_after_a_message_holds_no_place() {
     let url = server().await;
     let (room, mode) = ([7; 16], Mode::SFU);
-    let create = ClientMessage::Create { room, mode };
+    let create = ClientMessage::Create {
+        room,
+        mode,
+        password: String::new(),
+    };
     let (mut leaving, _) = ask(&url, create).await;
     for _ in 0..20 {
         let (data, to) = (vec![0; 100], None);

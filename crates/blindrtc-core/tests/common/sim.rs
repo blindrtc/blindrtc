@@ -63,6 +63,8 @@ pub struct Sim {
     log_to: Vec<Option<PeerId>>,
     /// The server keeps no messages for who comes back.
     pub forgetful: bool,
+    /// What the server asks for to open a room, if not empty.
+    pub password: String,
     connections: Vec<Connection>,
     inbox: VecDeque<(usize, ServerMessage)>,
 }
@@ -253,7 +255,11 @@ impl Sim {
     }
 
     pub fn open_room(&mut self, name: &str, mode: Mode) -> usize {
-        self.add(Room::create(name, mode))
+        self.open_room_with(name, mode, "")
+    }
+
+    pub fn open_room_with(&mut self, name: &str, mode: Mode, password: &str) -> usize {
+        self.add(Room::create(name, mode, password))
     }
 
     pub fn knock(&mut self, admin: usize, name: &str) -> usize {
@@ -439,6 +445,11 @@ impl Sim {
         }
         match message {
             ClientMessage::Hello { .. } => {}
+            ClientMessage::Create { password, .. }
+                if !self.password.is_empty() && password != self.password =>
+            {
+                self.error(connection, ErrorCode::Denied)
+            }
             ClientMessage::Create { .. } if room_open(self) => {
                 self.error(connection, ErrorCode::Exists)
             }

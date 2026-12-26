@@ -100,6 +100,19 @@ a room of 100 people unless noted.
 - **Rejected.** Hex, as fingerprints are shown: digits are easier to read aloud,
   and two alike formats would be mixed up.
 
+### One password to open rooms
+
+- **Problem.** A room costs its server traffic, and whoever finds the address of
+  a server could open rooms on it.
+- **Decision.** A server can ask for a password in `create`. Joining takes only
+  the link (SPEC.md §4.3).
+- **Why.** Guests need nothing, and a server has one setting instead of accounts.
+  The price is that an admin who does not have the password cannot open a room
+  again that everyone left, and waits for one who does.
+- **Rejected.** Accounts with a login and a cookie: the page and the server can
+  be at different addresses, and accounts are one more thing to keep. A password
+  at the proxy in front: it would stop guests too.
+
 ### One version
 
 There is no negotiation and no list of supported versions. One byte in the link,

@@ -148,6 +148,7 @@ impl InRoom {
             room: base64url(&self.extension().map_or(Vec::new(), |room| encode(&room))),
             members: members.iter().map(|member| base64url(member)).collect(),
             token: me.token.map(|token| base64url(&token)),
+            password: &me.password,
         };
         out.push(Output::Save(
             serde_json::to_string(&saved).expect("saved state serializes"),

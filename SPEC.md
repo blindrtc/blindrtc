@@ -480,7 +480,7 @@ The part before `#` is the application's address. Where the client finds
 | Type | Message | Fields | Answer |
 |---|---|---|---|
 | `01` | `hello` | `v` `u8` | `ready`, or the error `unsupported` |
-| `02` | `create` | `room` `[16]`, `mode` `u8` | `entered`, or the error `exists` |
+| `02` | `create` | `room` `[16]`, `mode` `u8`, `password` `text` | `entered`, or the error `denied` or `exists` |
 | `03` | `join` | `room` `[16]`, `mode` `u8`, `replaces` `?[16]`, `after` `?u64` | `entered`, or the error `no_room`, `mismatch` or `full` |
 | `04` | `send` | `to` `?[8]`, `data` `<V>` | none; it is delivered as a `message` |
 | `05` | `sfu_offer` | as in §3.6 | `sfu_answer` |
@@ -490,6 +490,10 @@ of that order fails with the error `order`. A `create` or `join` that fails
 leaves the connection ready for another, without a second `hello`. `join` fails
 with `mismatch` when the room's mode differs. `sfu_offer` is valid only in SFU
 rooms; elsewhere it fails with `order`.
+
+A server MAY ask for a password to open a room. `password` in `create` is that
+password, or empty, and `join` never needs one: the link is the invitation. It
+guards the server's resources, not what is said in a room.
 
 **Server to client.**
 
@@ -516,6 +520,7 @@ A `server` has the fields of WebRTC's `RTCIceServer`: `urls` `text<V>`,
 | `4` | `mismatch` | The room has the other mode. |
 | `5` | `full` | The room has no place left. |
 | `6` | `order` | The message is not valid now. |
+| `7` | `denied` | Opening a room takes a password, and `create` did not have it. |
 
 A `peer` id is 8 random bytes chosen by the server, and every connection in the
 room sees it. The server's SFU uses the same id, so one `here` serves both. A
@@ -825,7 +830,8 @@ was may fail at any time without harm.
 **What a client keeps.** The MLS group state lives in memory only. A client
 saves these in storage that lasts as long as the tab (`sessionStorage` in a
 browser), updated at every epoch: the link, its name, its signature key, its
-connection's `token`, the room extension and the members' fingerprints. A reload
+connection's `token`, the room extension, the members' fingerprints and the
+password it opened the room with, if it did and there was one. A reload
 keeps the member's identity; closing the tab ends it, which is what leaving an
 ephemeral room means. No epoch secret is ever written down, so saved data reveals
 nothing said in the room.
@@ -889,7 +895,8 @@ creates the room again with a new group. It lists itself as the only admin, with
 the grants its place rests on, so the link keeps working. Others try `join` again
 every 15 s for up to 5 minutes, and then knock; the admin MAY admit without
 asking the person anyone whose fingerprint it knows was a member. A client whose
-`create` fails with `exists` joins instead.
+`create` fails with `exists` joins instead, and one whose `create` fails with
+`denied` waits as the others do.
 
 If every member loses its memory while the room goes on, for example because a
 knocking applicant keeps it open, nobody can answer and the room is lost: those
@@ -905,6 +912,7 @@ who come back end with `no_answer`.
 | `no_answer` | Nobody let this client in within 5 minutes. |
 | `unsupported` | The client or the server does not support the version. |
 | `full` | The room has no space. |
+| `denied` | The server did not let this client open a room (§4.3). |
 
 ## Appendix A. Constants
 
@@ -1127,7 +1135,9 @@ lobby key  67ca7d86800e6dd2c906e1d463c939387a44511976c1a7b1db1fae7d71731af7
 
 ```
 hello      01 01
-create     02 33333333333333333333333333333333 02
+create     02 33333333333333333333333333333333 02 00
+create, with the password "pw"
+           02 33333333333333333333333333333333 01 02 7077
 join       03 33333333333333333333333333333333 01 00 00
 join, coming back after seq 258
            03 33333333333333333333333333333333 01

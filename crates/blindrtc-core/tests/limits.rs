@@ -84,7 +84,7 @@ fn a_name_is_made_to_fit_the_rules_before_it_is_used() {
         ("\u{200f}\t", "guest"),
     ] {
         let mut sim = Sim::default();
-        let alice = sim.add(Room::create(given, Mode::SFU));
+        let alice = sim.add(Room::create(given, Mode::SFU, ""));
         assert_eq!(sim.names(alice), [used]);
     }
 }

@@ -109,6 +109,8 @@ pub enum ClientMessage {
     Create {
         room: RoomId,
         mode: Mode,
+        /// Empty if the server asks for none.
+        password: String,
     },
     Join {
         room: RoomId,
@@ -129,7 +131,7 @@ pub enum ClientMessage {
 
 types! { ClientMessage:
     0x01 Hello { v }
-    0x02 Create { room, mode }
+    0x02 Create { room, mode, password }
     0x03 Join { room, mode, replaces, after }
     0x04 Send { to, data }
     0x05 SfuOffer { sdp }
@@ -195,6 +197,7 @@ pub enum ErrorCode {
     Mismatch,
     Full,
     Order,
+    Denied,
 }
 
 types! { ErrorCode:
@@ -204,6 +207,7 @@ types! { ErrorCode:
     0x04 Mismatch {}
     0x05 Full {}
     0x06 Order {}
+    0x07 Denied {}
 }
 
 /// The tag byte that starts `data`.

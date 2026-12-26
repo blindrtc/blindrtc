@@ -192,6 +192,62 @@ fn a_room_that_is_gone_is_opened_again_by_the_admin_of_the_pin() {
 }
 
 #[test]
+fn whoever_opens_a_room_without_the_servers_password_is_told_so() {
+    let mut sim = Sim::default();
+    sim.password = "right".into();
+    for password in ["", "wrong"] {
+        let alice = sim.open_room_with("alice", Mode::P2P, password);
+        assert_eq!(sim.ended(alice), Some(End::Denied), "{password:?}");
+    }
+    let alice = sim.open_room_with("alice", Mode::P2P, "right");
+    let bob = sim.knock(alice, "bob");
+    sim.admit(alice, "bob");
+    sim.assert_one_epoch(&[alice, bob]);
+}
+
+/// SPEC.md §4.7
+#[test]
+fn an_admin_whom_the_server_lets_open_no_room_waits_for_one_it_does() {
+    let mut sim = Sim::default();
+    sim.password = "right".into();
+    let alice = sim.open_room_with("alice", Mode::SFU, "right");
+    let bob = sim.knock(alice, "bob");
+    sim.admit(alice, "bob");
+    let leaf = sim.epoch(bob).leaf;
+    sim.input(alice, Input::SetAdmin { leaf, admin: true });
+    for index in [alice, bob] {
+        sim.disconnect(index);
+    }
+    sim.now += 61_000;
+
+    sim.reconnect(bob);
+    sim.advance(16_000);
+    assert_eq!(sim.ended(bob), None);
+
+    sim.reload(alice);
+    assert_eq!(sim.names(alice), ["alice"], "the tab kept the password");
+    sim.advance(15_000);
+    sim.admit(alice, "bob");
+    sim.assert_one_epoch(&[alice, bob]);
+}
+
+#[test]
+fn whoever_waits_for_a_room_that_is_gone_gives_up_after_five_minutes() {
+    let (mut sim, alice, bob, carol) = room_of_three();
+    for index in [alice, bob, carol] {
+        sim.disconnect(index);
+    }
+    sim.now += 61_000;
+
+    sim.reconnect(bob);
+    sim.advance(290_000);
+    assert_eq!(sim.ended(bob), None);
+    sim.advance(20_000);
+
+    assert_eq!(sim.ended(bob), Some(End::NoAnswer));
+}
+
+#[test]
 fn an_applicant_whose_welcome_was_never_sent_enters_once_an_admin_is_back() {
     for alice_reloads in [false, true] {
         let (mut sim, alice, bob, carol) = room_of_three();
