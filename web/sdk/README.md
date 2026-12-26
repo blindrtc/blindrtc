@@ -1,7 +1,15 @@
 # @blindrtc/sdk
 
-End-to-end encrypted WebRTC rooms in the browser. It needs a running
-[blindrtc-server](../../README.md).
+End-to-end encrypted WebRTC rooms in the browser, with MLS and SFrame. It needs a
+running [blindrtc-server](https://github.com/blindrtc/blindrtc). How it works is
+in the [specification](https://github.com/blindrtc/blindrtc/blob/main/SPEC.md).
+
+Nothing has been audited. Do not rely on this for anything people's safety
+depends on.
+
+```
+npm install @blindrtc/sdk
+```
 
 ```ts
 import { Call, Room } from "@blindrtc/sdk";
