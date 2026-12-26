@@ -5,7 +5,7 @@ mod common;
 
 use blindrtc_core::link::Mode;
 use blindrtc_core::lobby::LobbyMessage;
-use blindrtc_core::room::{End, Input};
+use blindrtc_core::room::{End, Event, Input, Output, Room};
 use blindrtc_core::wire::PeerId;
 use common::sim::Sim;
 
@@ -114,6 +114,57 @@ fn a_member_who_leaves_forgets_what_it_saved() {
 
     assert_eq!(sim.ended(bob), Some(End::Left));
     assert!(sim.clients[bob].saved.is_none());
+}
+
+#[test]
+fn whoever_is_not_inside_yet_can_give_up_at_any_time() {
+    let mut sim = Sim::default();
+    let alice = sim.open_room("alice", Mode::SFU);
+    let link = sim.clients[alice].room.link().clone();
+    let (mut connecting, _) = Room::join(link, "dave");
+    let outputs = connecting.handle(Input::Leave, 0);
+    assert!(outputs.contains(&Output::Close));
+    assert!(outputs.contains(&Output::Event(Event::Ended(End::Left))));
+    assert_eq!(connecting.next_deadline(), None);
+
+    let bob = sim.knock(alice, "bob");
+    sim.input(bob, Input::Leave);
+    assert_eq!(sim.ended(bob), Some(End::Left));
+    assert!(
+        sim.clients[alice]
+            .events
+            .iter()
+            .any(|event| matches!(event, Event::KnockGone { .. }))
+    );
+}
+
+#[test]
+fn whoever_gives_up_coming_back_forgets_what_it_saved() {
+    let (mut sim, alice, bob, carol) = room_of_three();
+    for frozen in [alice, carol] {
+        sim.clients[frozen].frozen = true;
+    }
+    sim.reload(bob);
+    assert!(!sim.is_in(bob) && sim.clients[bob].saved.is_some());
+
+    sim.input(bob, Input::Leave);
+
+    assert_eq!(sim.ended(bob), Some(End::Left));
+    assert!(sim.clients[bob].saved.is_none());
+}
+
+/// The commit that hands the room over cannot come back.
+#[test]
+fn the_last_admin_leaves_even_without_the_server() {
+    let (mut sim, alice, bob, carol) = room_of_three();
+    sim.clients[alice].cut_off = true;
+
+    sim.input(alice, Input::Leave);
+    assert_eq!(sim.ended(alice), None);
+    sim.advance(3_000);
+
+    assert_eq!(sim.ended(alice), Some(End::Left));
+    sim.assert_one_epoch(&[bob, carol]);
 }
 
 /// SPEC.md §4.7: everyone was gone, so the server dropped the room. The

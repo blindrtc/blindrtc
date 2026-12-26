@@ -38,6 +38,8 @@ const ASK_AFTER_MS: u64 = 5_000;
 /// How long a member who was helped back may take before the next one's turn.
 const HELP_MS: u64 = 3_000;
 const REFRESH_AFTER_MS: u64 = 600_000;
+/// SPEC.md §4.5: how long handing the room over may hold up whoever leaves.
+const LEAVE_WITHIN_MS: u64 = 3_000;
 /// How much later than the member before it each member refreshes the keys.
 const NEXT_REFRESHER_MS: u64 = 10_000;
 
@@ -358,6 +360,10 @@ impl Room {
                     room.say_here(&self.me, Vec::new(), &mut out);
                 }
             }
+            Input::Leave if !matches!(self.state, State::In(_) | State::Ended) => {
+                out.push(Output::Close);
+                self.end(End::Left, &mut out);
+            }
             input => {
                 if let State::In(room) = &mut self.state {
                     match input {
@@ -368,7 +374,7 @@ impl Room {
                         }
                         Input::Chat(text) => room.chat(&self.me, text, &mut out),
                         Input::App { kind, data } => room.app(&self.me, kind, data, &mut out),
-                        Input::Leave => room.leave(&self.me, &mut out),
+                        Input::Leave => room.leave(&self.me, now, &mut out),
                         Input::Signal { to, signal } => room.signal(&self.me, to, signal, &mut out),
                         Input::SfuOffer(sdp) if self.me.link.mode == Mode::SFU => {
                             out.push(Output::Send(ClientMessage::SfuOffer { sdp }));

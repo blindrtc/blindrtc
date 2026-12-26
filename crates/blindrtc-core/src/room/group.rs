@@ -4,7 +4,7 @@
 
 use super::presence::Presence;
 use super::{
-    End, Epoch, Event, HELP_MS, MAX_OUTBOX, Me, Member, NEXT_REFRESHER_MS, Output,
+    End, Epoch, Event, HELP_MS, LEAVE_WITHIN_MS, MAX_OUTBOX, Me, Member, NEXT_REFRESHER_MS, Output,
     REFRESH_AFTER_MS, ToSave, send, send_to,
 };
 use crate::extension::{extensions_of, room_extension, with_admins};
@@ -33,7 +33,8 @@ pub(super) struct InRoom {
     helping_until: Option<u64>,
     /// Members that said `leaving` and are still in the group.
     leaving: HashSet<u32>,
-    wants_to_leave: bool,
+    /// Set once this member wants to leave: when it does so at the latest.
+    leave_by: Option<u64>,
     pub(super) ended: Option<End>,
     presence: Presence,
     media: Media,
@@ -107,7 +108,7 @@ impl InRoom {
             return_knocks: HashMap::new(),
             helping_until: None,
             leaving: HashSet::new(),
-            wants_to_leave: false,
+            leave_by: None,
             ended: None,
             presence: Presence::default(),
             media: Media::new(me.link.mode),
@@ -401,8 +402,8 @@ impl InRoom {
 
     /// SPEC.md §4.5: an admin that would leave the group without admins first
     /// makes the member with the lowest leaf index an admin.
-    pub(super) fn leave(&mut self, me: &Me, out: &mut Vec<Output>) {
-        self.wants_to_leave = true;
+    pub(super) fn leave(&mut self, me: &Me, now: u64, out: &mut Vec<Output>) {
+        self.leave_by.get_or_insert(now + LEAVE_WITHIN_MS);
         if self.pending.is_some() || self.missed.is_some() {
             return;
         }
@@ -670,8 +671,8 @@ impl InRoom {
             Some(Intent::SetAdmin { leaf, admin }) => self.set_admin(me, leaf, admin, out),
             None => {}
         }
-        if self.wants_to_leave {
-            self.leave(me, out);
+        if self.leave_by.is_some() {
+            self.leave(me, now, out);
         } else {
             self.maintain(me, out);
             if self.pending.is_none() {
@@ -742,17 +743,21 @@ impl InRoom {
 
     pub(super) fn next_deadline(&self, me: &Me) -> Option<u64> {
         if self.missed.is_some() {
-            return None;
+            return self.leave_by;
         }
         let presence = self.presence.next_deadline();
         let refresh = self.refresh_at(me);
-        [presence, self.helping_until, refresh]
+        [presence, self.helping_until, refresh, self.leave_by]
             .into_iter()
             .flatten()
             .min()
     }
 
     pub(super) fn tick(&mut self, me: &Me, now: u64, out: &mut Vec<Output>) {
+        if self.leave_by.is_some_and(|at| at <= now) {
+            self.ended = Some(End::Left);
+            return;
+        }
         if self.missed.is_some() {
             return;
         }

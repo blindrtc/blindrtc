@@ -22,47 +22,51 @@ a room of 100 people unless noted.
 
 ### The server keeps recent ciphertext for a short time
 
-- **Problem.** Each rejoin is a new epoch and a commit to everyone. When all 100
-  people lost their connection for a moment, that was 600 MB and 22 s.
+- **Problem.** Short drops are common, and each rejoin is a new epoch with a
+  commit to everyone. If 100 people who lose their connection for a moment all
+  rejoin, that is 600 MB and 22 s.
 - **Decision.** The server holds a lost connection's place for 60 s and the
   latest messages for up to 2 minutes, in memory (SPEC.md §4.3).
-- **Why.** The same event now takes 0.1 MB and 0.6 s. The threat model already
-  assumes that the server records everything, so nothing new is trusted to it.
+- **Why.** Going on where they were takes the same 100 people 0.1 MB and 0.6 s.
+  The threat model already assumes that the server records everything, so
+  nothing new is trusted to it.
 - **Rejected.** Longer or on disk: that is message history, which ephemeral
   rooms do not have.
 
 ### Some messages go to one connection
 
-- **Problem.** A Welcome is of use to one person, but went to all. One person
-  joining cost 162 MB.
+- **Problem.** A Welcome is large and of use to one person only. Sent to all 100
+  members, it and the answers to it make one join cost 30 times the traffic.
 - **Decision.** `send` can name one connection in `to`.
-- **Why.** The same join took 5.3 MB. The price is that the server sees who such
-  a message is for, which it could mostly tell from the timing.
+- **Why.** The price is small: the server sees who such a message is for, which
+  it could mostly tell from the timing.
 
-### Bytes, not JSON
+### A binary format, not JSON
 
-- **Problem.** Welcomes were base64 inside JSON inside base64, 1.8 times their
-  size. What is inside is encrypted, so being readable helped nobody.
-- **Decision.** One format for every message, the presentation language MLS
-  itself uses (SPEC.md §1.5).
-- **Why.** The traffic of joins and rejoins fell by 36 to 52 %, and there is one
-  format to specify.
-- **Rejected.** JSON for control messages and bytes for the rest: two formats to
-  implement. Protobuf or CBOR: one more dependency than MLS already needs.
+- **Problem.** Nearly everything sent is ciphertext. JSON would not make it
+  readable, but would carry it as base64, twice where one message holds another:
+  1.8 times the size.
+- **Decision.** One binary format for every message, the presentation language
+  MLS itself uses (SPEC.md §1.5).
+- **Why.** Joins and rejoins take 36 to 52 % less traffic than with JSON, and
+  there is one format to specify.
+- **Rejected.** JSON for control messages and binary for the rest: two formats
+  to implement. Protobuf or CBOR: one more dependency than MLS already needs.
 
 ### A member asks for a `here` that never came
 
-- **Problem.** A `here` that arrives after two commits cannot be read, and the
-  member who sent it was removed after a minute although it was connected.
+- **Problem.** Messages and commits cross. A `here` that arrives after two
+  commits cannot be read any more, and its sender would look gone and be removed
+  although it is connected.
 - **Decision.** `here` lists whose is `missing`, and those answer (SPEC.md §3.4).
 - **Rejected.** Keeping more past epochs: it weakens forward secrecy and only
   makes the loss rarer.
 
 ### Members take turns to refresh the keys
 
-- **Problem.** Keys changed only when someone came or went. In a call of two
-  hours between two people, keys taken from a device at the end opened all of
-  what was recorded.
+- **Problem.** MLS makes new keys when someone commits, and in a call where
+  nobody comes or goes nobody does. Keys taken from a device at its end would
+  open all of what was recorded.
 - **Decision.** After 10 minutes without a commit, the member whose turn it is
   makes one (SPEC.md §4.6).
 - **Why.** A refresh is 134 KB at 100 members (`tests/sizes.rs`); one camera
@@ -73,17 +77,17 @@ a room of 100 people unless noted.
 
 ### Admins sign for one another
 
-- **Problem.** An applicant trusted a room if the admin its link names was in it.
-  Whoever has the link sees that admin's KeyPackage when it knocks, and could add
-  it to a group of their own. The link also died when that admin left.
+- **Problem.** That the admin a link names is in a group proves nothing. Whoever
+  has the link sees that admin's KeyPackage when it knocks, and can add it to a
+  group of their own. A link should also go on working after that admin leaves.
 - **Decision.** An admin signs a grant for each new one, and an applicant checks
   that whoever let it in is an admin by grants that lead to the link (SPEC.md
   §4.5, §4.6).
 - **Why.** A grant is 3.8 KB, once per admin, and the link never changes. With as
   many as are allowed, a Welcome at 100 members is 625 KB of the 1 MiB there is.
-- **Rejected.** Replacing the link's pin when its admin leaves: links that were
-  handed out die. Trusting only the admin the link names to admit: nobody could
-  while they are away.
+- **Rejected.** A new link when the admin it names leaves: links that were handed
+  out die. Trusting only the admin the link names to admit: nobody could while
+  they are away.
 
 ### The safety code has 30 digits
 
@@ -106,11 +110,11 @@ in `hello` and in the group is enough to refuse what is not version 1.
 These are not in the specification: another client or server can choose
 otherwise and still work with this one.
 
-- **The byte format is written by hand**, about 200 lines in `blindrtc-wire`. The
+- **The binary format is written by hand**, about 200 lines in `blindrtc-wire`. The
   TLS codec that openmls brings panics in debug builds on input that ends early.
-- **The SFU sends without waiting.** Yielding after every datagram let the
-  receive buffer overflow: with 1 camera and 5 microphones 12 to 14 % of frames
-  were lost or late, and at most 0.07 % since.
+- **The SFU sends without waiting.** Yielding after every datagram lets the
+  receive buffer overflow. With 1 camera and 5 microphones 12 to 14 % of frames
+  are then lost or late, and at most 0.07 % without it.
 - **The SDK limits each slot's bitrate:** camera 1 Mbps, screen 2.5 Mbps,
   microphone 32 kbps, screen audio 96 kbps. An application can change them.
 - **The server's replay memory** is 4 MiB per room and 256 MiB in all, set with

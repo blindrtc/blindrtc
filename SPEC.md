@@ -698,7 +698,11 @@ comes back, and §4.7 lets it in once an admin answers: it knows no other member
 
 **Leave.** A member sends `leaving` and closes its connection. The remover
 commits its removal. An admin that would leave the group without admins first
-commits making another member an admin: the one with the lowest leaf index.
+commits making another member an admin: the one with the lowest leaf index. If
+that commit has not come back after 3 s, as when the server is out of reach, it
+leaves without it.
+
+An applicant, or a member that is coming back, leaves by closing its connection.
 
 **Gone.** A member has a connection if its latest `here` names a peer that is in
 the room. One that has had none for 60 s, or that has sent no `here` for 60 s
@@ -921,6 +925,7 @@ who come back end with `no_answer`.
 | Asking for a missing `here` | first after 5 s |
 | Removal of a member who is gone | after 60 s |
 | A frame may come late by | 1023 frames |
+| Whoever leaves waits for its handover | at most 3 s |
 | Refresh of the keys | after 10 min without a commit; each next member 10 s later |
 
 ## Appendix B. Examples
