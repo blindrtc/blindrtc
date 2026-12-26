@@ -1,0 +1,13 @@
+[workspace]
+members = ["crates/blindrtc-core", "crates/blindrtc-server", "crates/blindrtc-wasm", "crates/blindrtc-wire"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.91"
+license = "Apache-2.0"
+
+# Post-quantum crypto is very slow unoptimized; build dependencies optimized
+# even in debug builds so tests stay fast.
+[profile.dev.package."*"]
+opt-level = 3

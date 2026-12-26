@@ -1,0 +1,9 @@
+{
+  "name": "blindrtc-web",
+  "private": true,
+  "workspaces": [
+    "sdk",
+    "demo",
+    "e2e"
+  ]
+}

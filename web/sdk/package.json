@@ -1,0 +1,31 @@
+{
+  "name": "blindrtc",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end encrypted WebRTC rooms with MLS and SFrame.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "wasm"
+  ],
+  "scripts": {
+    "wasm": "wasm-pack build ../../crates/blindrtc-wasm --target web --release --out-dir ../../web/sdk/wasm --out-name blindrtc --no-pack && rm -f wasm/.gitignore",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run wasm && npm run build",
+    "server": "cargo build -p blindrtc-server",
+    "test": "vitest run",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

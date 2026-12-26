@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>blindrtc demo</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <section id="lobby" hidden>
+        <h1>blindrtc</h1>
+        <form id="lobby-form">
+          <label>Your name <input id="name" autocomplete="nickname" maxlength="64" required /></label>
+          <label id="mode-row">Mode
+            <select id="mode">
+              <option value="p2p">Peer to peer, up to 4</option>
+              <option value="sfu">Through the server</option>
+            </select>
+          </label>
+          <button id="enter" type="submit">Create room</button>
+          <p id="lobby-error" class="error" role="alert"></p>
+        </form>
+      </section>
+
+      <section id="room" hidden>
+        <header>
+          <p id="status" data-testid="status">Connecting…</p>
+          <p>Safety code <strong id="safety-code" data-testid="safety-code">—</strong></p>
+          <button id="copy-link" type="button">Copy link</button>
+        </header>
+
+        <div id="grid" data-testid="grid"></div>
+
+        <nav id="controls">
+          <button id="camera" type="button" aria-pressed="false">Camera</button>
+          <button id="flip" type="button" hidden>Flip camera</button>
+          <button id="mic" type="button" aria-pressed="false">Microphone</button>
+          <button id="screen" type="button" aria-pressed="false">Share screen</button>
+          <button id="leave" type="button">Leave</button>
+        </nav>
+
+        <aside>
+          <h2>Knocking</h2>
+          <ul id="knocks" data-testid="knocks"></ul>
+          <h2>Members</h2>
+          <ul id="members" data-testid="members"></ul>
+          <p class="fine">You are <code id="fingerprint">—</code></p>
+          <p class="fine" id="stats" data-testid="stats"></p>
+          <h2>Chat</h2>
+          <ol id="chat" data-testid="chat"></ol>
+          <form id="chat-form">
+            <input id="chat-text" maxlength="4000" placeholder="Message" autocomplete="off" />
+          </form>
+        </aside>
+      </section>
+    </main>
+    <dialog id="sound">
+      <form method="dialog">
+        <p>Your browser holds back sound until you interact with the page.</p>
+        <button>Hear the call</button>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

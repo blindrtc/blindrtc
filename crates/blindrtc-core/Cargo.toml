@@ -1,0 +1,26 @@
+[package]
+name = "blindrtc-core"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# openmls is pinned exactly: a new version can change the draft ciphersuite's
+# codepoint, which breaks interoperability. Upgrade it on purpose, never by
+# accident.
+[dependencies]
+openmls = { version = "=0.9.2", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_rust_crypto = { version = "=0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_basic_credential = { version = "=0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_traits = { version = "=0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
+blindrtc-wire = { path = "../blindrtc-wire" }
+base64 = "0.22"
+chacha20poly1305 = "0.10"
+getrandom = "0.4"
+hkdf = "0.13"
+serde = { version = "1", features = ["derive"] }
+# Pinned exactly, like openmls: it sets the bytes of every encrypted frame.
+sframe = { version = "=2.1.1", default-features = false, features = ["rust-crypto"] }
+serde_json = "1"
+sha2 = "0.11"
