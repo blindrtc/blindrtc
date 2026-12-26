@@ -19,8 +19,7 @@ can host yourself. This repository is for building your own.
 ## Status
 
 Version 0.1, for trying out. **Nothing has been audited: do not rely on it for
-anything people's safety depends on.** Tested in Chromium and Firefox; Safari and
-phones are not tested yet. The specification can still change.
+anything people's safety depends on.** The specification can still change.
 
 ## Use it in your app
 
