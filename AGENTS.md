@@ -32,6 +32,8 @@ BlindCall, the app over the SDK, is in a repository of its own, `blindcall`.
 - Browser tests, in `web/e2e`: `npm test` (Chromium), and
   `npm run test:firefox` before committing a change to media code. On NixOS,
   inside `nix develop`. After changing the core, `npm run wasm` first
+- CI runs all of these on `main` and on pull requests, except the Firefox tests,
+  which run only when it is started by hand
 
 ## Code
 
