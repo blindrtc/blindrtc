@@ -16,6 +16,8 @@ jobs:
   npm:
     needs: test
     if: github.ref_type == 'tag'
+    # npm lets this workflow publish from this environment only.
+    environment: publish sdk
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

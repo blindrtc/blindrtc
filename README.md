@@ -77,17 +77,18 @@ run `npx playwright install chromium firefox` in `web/e2e` first.
 ### The server's image
 
 ```
-docker build -t blindrtc-server .
 docker run -d --name blindrtc --restart unless-stopped --read-only --cap-drop ALL \
   --network host -e BLINDRTC_LISTEN=127.0.0.1:8080 \
-  -e BLINDRTC_MEDIA_ADDRESS=media.example.org:8081 blindrtc-server
+  -e BLINDRTC_MEDIA_ADDRESS=media.example.org:8081 \
+  ghcr.io/blindrtc/blindrtc-server:0.1.0
 ```
 
 The image holds the statically linked server and nothing else, and runs without
-root. Building it downloads one image, the official Rust one, pinned by digest.
-On a Docker network instead of the host's, publish 8080/tcp and 8081/udp; the
-server must then still see each member's own address, or its STUN answers are
-wrong. In a swarm that means publishing the UDP port with `mode: host`.
+root. To build it yourself, run `docker build .`, which downloads one image, the
+official Rust one, pinned by digest. On a Docker network instead of the host's,
+publish 8080/tcp and 8081/udp; the server must then still see each member's own
+address, or its STUN answers are wrong. In a swarm that means publishing the UDP
+port with `mode: host`.
 
 ## Scope of version 1
 
