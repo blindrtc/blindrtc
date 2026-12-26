@@ -33,3 +33,24 @@ jobs:
       - name: The tag names the version of the package
         run: test -f "blindrtc-sdk-${GITHUB_REF_NAME#v}.tgz"
       - run: npm publish "./blindrtc-sdk-${GITHUB_REF_NAME#v}.tgz" --access public
+
+  image:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/blindrtc/blindrtc-server
+      TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE" .
+      - name: Publish it
+        # Closed until the repository is public.
+        if: github.ref_type == 'tag' && !github.event.repository.private
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          docker tag "$IMAGE" "$IMAGE:${GITHUB_REF_NAME#v}"
+          docker push "$IMAGE:${GITHUB_REF_NAME#v}"

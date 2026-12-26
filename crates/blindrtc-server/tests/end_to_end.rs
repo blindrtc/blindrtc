@@ -268,19 +268,28 @@ async fn the_only_member_reloads_and_opens_the_room_again() {
     drop(old_alice);
 }
 
+/// Left out silently, it would leave the server open to everyone.
 #[test]
-fn the_server_does_not_start_with_a_short_password() {
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_blindrtc-server"))
-        .env("BLINDRTC_LISTEN", "nowhere")
-        .env("BLINDRTC_CREATE_PASSWORD", "11 letters.")
-        .output()
-        .unwrap();
-    let said = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        said.contains("BLINDRTC_CREATE_PASSWORD is shorter"),
-        "{said}"
-    );
-    assert!(!said.contains("11 letters."));
+fn the_server_does_not_start_with_a_password_it_cannot_use() {
+    use std::os::unix::ffi::OsStringExt;
+    let long = "x".repeat(1025).into_bytes();
+    for (password, why) in [
+        (b"11 letters.".to_vec(), "is shorter than 12 characters"),
+        (long, "is longer than 1024 bytes"),
+        (b"not text: \xff\xfe".to_vec(), "is not UTF-8"),
+    ] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_blindrtc-server"))
+            .env("BLINDRTC_LISTEN", "nowhere")
+            .env(
+                "BLINDRTC_CREATE_PASSWORD",
+                std::ffi::OsString::from_vec(password),
+            )
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stderr);
+        let expected = format!("blindrtc-server: BLINDRTC_CREATE_PASSWORD {why}\n");
+        assert!(said.starts_with(&expected), "{said}");
+    }
 }
 
 /// The server hands a sender its own message too. Who says something and

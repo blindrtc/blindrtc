@@ -493,7 +493,8 @@ rooms; elsewhere it fails with `order`.
 
 A server MAY ask for a password to open a room. `password` in `create` is that
 password, or empty, and `join` never needs one: the link is the invitation. It
-guards the server's resources, not what is said in a room.
+has at most 1024 bytes, and guards the server's resources, not what is said in a
+room.
 
 **Server to client.**
 

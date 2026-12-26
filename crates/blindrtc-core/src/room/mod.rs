@@ -14,8 +14,8 @@ use crate::lobby::{self, LobbyMessage};
 use crate::media::session::{Command, Signal};
 use crate::wire::{
     ClientMessage, ErrorCode, GroupMessage, IceServer, LOBBY, MAX_CHAT_CHARS,
-    MAX_GROUP_MESSAGE_BYTES, MLS, PeerId, RoomExtension, ServerMessage, Slots, Token, decode,
-    encode,
+    MAX_GROUP_MESSAGE_BYTES, MAX_PASSWORD_BYTES, MLS, PeerId, RoomExtension, ServerMessage, Slots,
+    Token, decode, encode,
 };
 use crate::{CIPHERSUITE, fingerprint, from_base64url, name};
 use group::InRoom;
@@ -417,7 +417,12 @@ impl Room {
         match message {
             ServerMessage::Ready { ice_servers } => {
                 out.push(Output::IceServers(ice_servers));
-                out.push(self.enter_room());
+                if self.me.password.len() > MAX_PASSWORD_BYTES {
+                    out.push(Output::Close);
+                    self.end(End::Denied, out);
+                } else {
+                    out.push(self.enter_room());
+                }
             }
             ServerMessage::Entered {
                 peer,

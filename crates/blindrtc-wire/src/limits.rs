@@ -10,6 +10,8 @@ pub const MAX_SEALED_BYTES: usize = 72 << 10;
 /// A group message, decrypted.
 pub const MAX_GROUP_MESSAGE_BYTES: usize = 64 << 10;
 pub const MAX_CHAT_CHARS: usize = 4000;
+/// The password that opening a room can take.
+pub const MAX_PASSWORD_BYTES: usize = 1024;
 pub const MAX_NAME_BYTES: usize = 64;
 /// The KeyPackage in a knock.
 pub const MAX_KEY_PACKAGE_BYTES: usize = 16 << 10;

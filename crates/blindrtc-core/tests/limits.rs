@@ -7,7 +7,7 @@ use blindrtc_core::CIPHERSUITE;
 use blindrtc_core::link::{Link, Mode};
 use blindrtc_core::lobby::{self, LobbyMessage};
 use blindrtc_core::media::session::Command;
-use blindrtc_core::room::{Event, Input, Room};
+use blindrtc_core::room::{End, Event, Input, Room};
 use blindrtc_core::wire::{GroupMessage, encode};
 use common::sim::Sim;
 use common::*;
@@ -86,6 +86,17 @@ fn a_name_is_made_to_fit_the_rules_before_it_is_used() {
         let mut sim = Sim::default();
         let alice = sim.add(Room::create(given, Mode::SFU, ""));
         assert_eq!(sim.names(alice), [used]);
+    }
+}
+
+/// The server would close the connection over a message of more than 1 MiB, and
+/// the client would come back with the same one for ever.
+#[test]
+fn a_password_no_server_can_have_is_not_sent() {
+    for (bytes, ends) in [(1024, None), (1025, Some(End::Denied))] {
+        let mut sim = Sim::default();
+        let alice = sim.add(Room::create("alice", Mode::SFU, &"x".repeat(bytes)));
+        assert_eq!(sim.ended(alice), ends, "{bytes}");
     }
 }
 

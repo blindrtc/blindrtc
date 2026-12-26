@@ -1,6 +1,7 @@
 use blindrtc_server::relay::Config;
-use blindrtc_wire::IceServer;
+use blindrtc_wire::{IceServer, MAX_PASSWORD_BYTES};
 use serde_json::Value;
+use std::env::VarError;
 use std::io::ErrorKind;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::process::ExitCode;
@@ -128,34 +129,39 @@ async fn open_media(media: &str) -> Result<(UdpSocket, SocketAddr), String> {
 }
 
 fn settings() -> Result<(String, String, Config), String> {
-    let var = |name| {
-        std::env::var(name)
-            .ok()
-            .filter(|value: &String| !value.is_empty())
+    let var = |name| match std::env::var(name) {
+        Ok(value) => Ok(Some(value).filter(|value| !value.is_empty())),
+        Err(VarError::NotPresent) => Ok(None),
+        Err(VarError::NotUnicode(_)) => Err(format!("{name} is not UTF-8")),
     };
-    let listen = var("BLINDRTC_LISTEN").unwrap_or_else(|| "127.0.0.1:8080".to_owned());
-    let media = var("BLINDRTC_MEDIA_ADDRESS").unwrap_or_else(|| "127.0.0.1:8081".to_owned());
+    let listen = var("BLINDRTC_LISTEN")?.unwrap_or_else(|| "127.0.0.1:8080".to_owned());
+    let media = var("BLINDRTC_MEDIA_ADDRESS")?.unwrap_or_else(|| "127.0.0.1:8081".to_owned());
     let mut config = Config::default();
-    if let Some(password) = var("BLINDRTC_CREATE_PASSWORD") {
+    if let Some(password) = var("BLINDRTC_CREATE_PASSWORD")? {
         if password.chars().count() < MIN_PASSWORD_CHARS {
             return Err(format!(
                 "BLINDRTC_CREATE_PASSWORD is shorter than {MIN_PASSWORD_CHARS} characters"
             ));
         }
+        if password.len() > MAX_PASSWORD_BYTES {
+            return Err(format!(
+                "BLINDRTC_CREATE_PASSWORD is longer than {MAX_PASSWORD_BYTES} bytes"
+            ));
+        }
         config.create_password = password;
     }
-    if let Some(text) = var("BLINDRTC_ICE_SERVERS") {
+    if let Some(text) = var("BLINDRTC_ICE_SERVERS")? {
         config.ice_servers =
             ice_servers(&text).ok_or("BLINDRTC_ICE_SERVERS is not a JSON list of RTCIceServer")?;
     }
-    if let Some(text) = var("BLINDRTC_SFU_MEMBERS") {
+    if let Some(text) = var("BLINDRTC_SFU_MEMBERS")? {
         config.sfu_members = text
             .parse()
             .ok()
             .filter(|members| (1..=100).contains(members))
             .ok_or("BLINDRTC_SFU_MEMBERS is not a number from 1 to 100")?;
     }
-    if let Some(text) = var("BLINDRTC_REPLAY_MIB") {
+    if let Some(text) = var("BLINDRTC_REPLAY_MIB")? {
         config.replay_bytes =
             text.parse::<u32>()
                 .map_err(|_| "BLINDRTC_REPLAY_MIB is not a number")? as usize
