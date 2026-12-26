@@ -4,6 +4,11 @@
   "private": true,
   "description": "End-to-end encrypted WebRTC rooms with MLS and SFrame.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blindrtc/blindrtc.git",
+    "directory": "web/sdk"
+  },
   "type": "module",
   "exports": {
     ".": {

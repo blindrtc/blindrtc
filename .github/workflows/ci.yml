@@ -7,6 +7,7 @@ on:
   pull_request:
     paths-ignore: ["**.md"]
   workflow_dispatch:
+  workflow_call:
 
 # Pull requests run code from strangers.
 permissions:
@@ -66,5 +67,14 @@ jobs:
       - run: npm test -w @blindrtc/sdk
       - run: npx playwright install --with-deps chromium
       - run: npm test -w blindrtc-e2e
-      - if: github.event_name == 'workflow_dispatch'
+      # By hand and for a release (release.yml).
+      - if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
         run: npx playwright install --with-deps firefox && npm run test:firefox -w blindrtc-e2e
+      # Without prepack, which would build again: these are the files just tested.
+      - run: npm pack -w @blindrtc/sdk --ignore-scripts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk
+          path: web/blindrtc-sdk-*.tgz
+          if-no-files-found: error
+          retention-days: 7
