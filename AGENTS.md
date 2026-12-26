@@ -18,7 +18,8 @@ with the spec is a bug in one of them; say which.
 - `docs/decisions.md`: why things are as they are; SPEC.md says only what they are.
 - `web/demo`, `web/e2e`: a bare page over the SDK, and the browser tests of it.
 
-BlindCall, the app over the SDK, is in a repository of its own, `blindcall`.
+BlindCall, the app over the SDK, is in
+[a repository of its own](https://github.com/blindrtc/blindcall).
 
 ## Commands
 
@@ -30,11 +31,12 @@ BlindCall, the app over the SDK, is in a repository of its own, `blindcall`.
 - The demo uses the SDK as built: `npm run build` in `web/sdk` after changing it.
   `npm pack` there makes the package, wasm included
 - Browser tests, in `web/e2e`: `npm test` (Chromium), and
-  `npm run test:firefox` before committing a change to media code. On NixOS,
-  inside `nix develop`. After changing the core, `npm run wasm` first
+  `npm run test:firefox` before committing a change to media code. Run
+  `npx playwright install chromium firefox` once; on NixOS, use `nix develop`
+  instead. After changing the core, `npm run wasm` first
 - CI runs all of these on `main` and on pull requests, except the Firefox tests,
   which run only when it is started by hand and for a release. A tag `v*` starts
-  the release, which publishes the SDK to npm
+  the release, which publishes the SDK to npm and the server's image to ghcr.io
 
 ## Code
 
