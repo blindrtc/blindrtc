@@ -221,3 +221,13 @@ test("a server with a password lets only who knows it open a room, and anyone jo
   alice.close();
   bob.close();
 });
+
+test("a room has one id, by which the server knows whether it is open", async () => {
+  const { alice, bob } = await aliceAdmitsBob();
+  expect(alice.id).toMatch(/^[0-9a-f]{32}$/);
+  expect(bob.id).toBe(alice.id);
+  const isOpen = async (id: string) =>
+    (await fetch(url.replace("ws", "http") + "room", { headers: { "Room-Id": id } })).status === 204;
+  expect(await isOpen(alice.id)).toBe(true);
+  expect(await isOpen("0".repeat(32))).toBe(false);
+});

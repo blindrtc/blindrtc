@@ -32,6 +32,9 @@ yours, so call `stop()` on them. `room.leave()` leaves the room.
 Others join with `Room.join({ server, name, link: room.link })`. Show the person
 the applicant's name and fingerprint before you admit them.
 
+`room.id` is the room's name on the server, the same for every member. Whoever
+knows it can knock, so keep it out of logs.
+
 A server can ask for a password to open rooms: pass it to `Room.create` as
 `password`. Without the right one the room ends with the reason `denied`. Joining
 never takes one.

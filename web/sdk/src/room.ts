@@ -81,6 +81,11 @@ export class Room {
     return this.core.link();
   }
 
+  /** The room's name on the server, the same for every member. Keep it out of logs. */
+  get id(): string {
+    return this.core.id();
+  }
+
   onEvent(listener: Listener<RoomEvent>): () => void {
     this.events.add(listener);
     return () => this.events.delete(listener);

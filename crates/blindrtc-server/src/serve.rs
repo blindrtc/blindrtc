@@ -10,6 +10,7 @@ use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade, close_code};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
 use blindrtc_wire::{MAX_MESSAGE_BYTES, PeerId, RoomId, ServerMessage, encode};
@@ -21,7 +22,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 use tokio::net::{TcpListener, UdpSocket};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, interval, interval_at, sleep_until};
 
 /// A ping, for the server to hear whether the client is there, and an `alive`,
@@ -47,6 +48,7 @@ enum ToRelay {
     Closed(ConnectionId),
     Lost(ConnectionId),
     FromSfu(ConnectionId, ServerMessage),
+    IsOpen(RoomId, oneshot::Sender<bool>),
 }
 
 enum ToMedia {
@@ -103,7 +105,10 @@ pub async fn serve(
         relay,
         next_id: Arc::new(AtomicU64::new(0)),
     };
-    let app = Router::new().route("/", get(upgrade)).with_state(shared);
+    let app = Router::new()
+        .route("/", get(upgrade))
+        .route("/room", get(room))
+        .with_state(shared);
     axum::serve(listener, app).await
 }
 
@@ -112,6 +117,22 @@ async fn upgrade(upgrade: WebSocketUpgrade, State(shared): State<Shared>) -> Res
         .max_message_size(MAX_MESSAGE_BYTES)
         .max_frame_size(MAX_MESSAGE_BYTES)
         .on_upgrade(move |socket| connection(socket, shared))
+}
+
+/// SPEC.md §4.3
+async fn room(headers: HeaderMap, State(shared): State<Shared>) -> StatusCode {
+    match is_open(&headers, &shared).await {
+        Some(true) => StatusCode::NO_CONTENT,
+        _ => StatusCode::NOT_FOUND,
+    }
+}
+
+async fn is_open(headers: &HeaderMap, shared: &Shared) -> Option<bool> {
+    let id = headers.get("room-id")?.to_str().ok()?;
+    let id = u128::from_str_radix(id, 16).ok()?.to_be_bytes();
+    let (answer, answered) = oneshot::channel();
+    shared.relay.send(ToRelay::IsOpen(id, answer)).ok()?;
+    answered.await.ok()
 }
 
 async fn run_relay(
@@ -147,6 +168,10 @@ async fn run_relay(
                 relay.lose(id)
             }
             ToRelay::FromSfu(id, message) => vec![Output::Send(id, message)],
+            ToRelay::IsOpen(room, answer) => {
+                let _ = answer.send(relay.is_open(&room));
+                Vec::new()
+            }
         };
         while !outputs.is_empty() {
             let mut lagging = Vec::new();

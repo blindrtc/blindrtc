@@ -169,6 +169,10 @@ impl Relay {
         self.rooms.len()
     }
 
+    pub fn is_open(&self, room: &RoomId) -> bool {
+        self.rooms.contains_key(room)
+    }
+
     /// Takes as long however much of `password` is right.
     fn may_open_rooms(&self, password: &str) -> bool {
         let right = self.config.create_password.as_bytes();

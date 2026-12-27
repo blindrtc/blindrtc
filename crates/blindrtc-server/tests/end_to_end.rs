@@ -6,6 +6,7 @@ use blindrtc_core::wire::{ClientMessage, ErrorCode, ServerMessage, decode, encod
 use blindrtc_server::relay::Config;
 use futures_util::{SinkExt, StreamExt};
 use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{Instant, timeout};
 use tokio_tungstenite::tungstenite::Message;
@@ -345,5 +346,38 @@ async fn ask(url: &str, message: ClientMessage) -> (Socket, ServerMessage) {
                 answer => return (socket, answer),
             }
         }
+    }
+}
+
+/// The status of `GET /room` for a room id.
+async fn asked_for(url: &str, room: &str) -> u16 {
+    let address = url.trim_start_matches("ws://").trim_end_matches('/');
+    let mut stream = TcpStream::connect(address).await.unwrap();
+    let request =
+        format!("GET /room HTTP/1.1\r\nHost: x\r\nRoom-Id: {room}\r\nConnection: close\r\n\r\n");
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    answer.split(' ').nth(1).unwrap().parse().unwrap()
+}
+
+#[tokio::test]
+async fn the_server_tells_whether_a_room_is_open() {
+    let url = server().await;
+    let mut alice = Client::start(&url, Room::create("alice", Mode::P2P, "")).await;
+    let id = alice.room.link().room_id();
+    let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+    while alice.members().is_none() {
+        alice.poll(Duration::from_millis(50)).await;
+    }
+    assert_eq!(asked_for(&url, &id).await, 204);
+    assert_eq!(asked_for(&url, &"0".repeat(32)).await, 404);
+    assert_eq!(asked_for(&url, "no id").await, 404);
+
+    alice.input(Input::Leave).await;
+    let end = Instant::now() + Duration::from_secs(5);
+    while asked_for(&url, &id).await == 204 {
+        assert!(Instant::now() < end, "the room is still open");
+        alice.poll(Duration::from_millis(50)).await;
     }
 }

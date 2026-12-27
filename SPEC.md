@@ -402,7 +402,8 @@ HKDF-SHA256 [RFC5869], salt empty:
 | lobby key | `blindrtc v1 lobby` | 32 bytes | Seals lobby messages (§4.4). |
 
 The room id is a bearer capability: whoever knows it can connect. Servers MUST
-NOT log it.
+NOT log it. An application MAY use it to name the room to other services of the
+server's operator.
 
 Neither part of the token protects the content of a call: MLS does, with keys
 that never come from the link. `secret` guards admission and hides applicants'
@@ -522,6 +523,10 @@ A `server` has the fields of WebRTC's `RTCIceServer`: `urls` `text<V>`,
 | `5` | `full` | The room has no place left. |
 | `6` | `order` | The message is not valid now. |
 | `7` | `denied` | Opening a room takes a password, and `create` did not have it. |
+
+A server MAY also tell over HTTP whether a room is open: `GET /room`, with the
+room id as 32 hex digits in the header `Room-Id`, answers 204 if it is and 404 if
+not. This says no more than `join` does.
 
 A `peer` id is 8 random bytes chosen by the server, and every connection in the
 room sees it. The server's SFU uses the same id, so one `here` serves both. A

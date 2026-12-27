@@ -87,6 +87,12 @@ impl WasmRoom {
         self.room.link().token()
     }
 
+    /// The room id of SPEC.md §4.1, as 32 hex digits.
+    pub fn id(&self) -> String {
+        let id = u128::from_be_bytes(self.room.link().room_id());
+        format!("{id:032x}")
+    }
+
     /// `"p2p"` or `"sfu"`, from the link.
     pub fn mode(&self) -> String {
         match self.room.link().mode {
