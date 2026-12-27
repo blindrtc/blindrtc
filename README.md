@@ -36,7 +36,7 @@ docker run -d --name blindrtc --restart unless-stopped --read-only --cap-drop AL
   --network host \
   -e BLINDRTC_LISTEN=127.0.0.1:8080 \
   -e BLINDRTC_MEDIA_ADDRESS=media.example.org:8081 \
-  ghcr.io/blindrtc/blindrtc-server:0.1.0
+  ghcr.io/blindrtc/blindrtc-server:0.1.1
 ```
 
 - **WebSocket, 8080/tcp:** put it behind a proxy that adds TLS.
